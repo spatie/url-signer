@@ -139,3 +139,17 @@ it('can sign url which has reserved query parameters', function ($url) {
     ['https://myapp.com/?foo=bar&expires=100'],
     ['https://myapp.com/?foo=bar&signature=abc123'],
 ]);
+
+it('keeps the url fragment out of the query and the signature', function (string $url) {
+    $signedUrl = $this->urlSigner->sign($url, 3600);
+
+    expect(parse_url($signedUrl, PHP_URL_FRAGMENT))->toBe('section');
+    expect(parse_url($signedUrl, PHP_URL_QUERY))->toContain('expires=')->toContain('signature=');
+
+    // A browser never sends the fragment to the server.
+    expect($this->urlSigner->validate(strstr($signedUrl, '#', true)))->toBeTrue();
+    expect($this->urlSigner->validate($signedUrl))->toBeTrue();
+})->with([
+    'with query' => 'https://myapp.com/page?foo=bar#section',
+    'without query' => 'https://myapp.com/page#section',
+]);

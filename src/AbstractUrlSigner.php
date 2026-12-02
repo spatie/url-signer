@@ -36,11 +36,12 @@ abstract class AbstractUrlSigner implements UrlSignerContract
 
         $expiration = $this->getExpirationTimestamp($expiration);
 
-        $normalizedUrl = $this->getIntendedUrl($url);
+        $normalizedUrl = $this->getIntendedUrl(Url::withoutFragment($url));
 
         $signature = $this->createSignature($normalizedUrl, $expiration, $signatureKey);
 
-        return $this->signUrl($normalizedUrl, $expiration, $signature);
+        // The fragment is never sent to the server, so it is not part of the signature.
+        return $this->signUrl($normalizedUrl, $expiration, $signature).Url::fragment($url);
     }
 
     protected function signUrl(string $url, string $expiration, $signature): string
@@ -108,10 +109,10 @@ abstract class AbstractUrlSigner implements UrlSignerContract
 
     protected function getIntendedUrl(string $url): string
     {
-        return Url::withoutParameters($url, [
+        return Url::withoutFragment(Url::withoutParameters($url, [
             $this->expiresParameterName,
             $this->signatureParameterName,
-        ]);
+        ]));
     }
 
     protected function getExpirationTimestamp(DateTimeInterface|int $expirationInSeconds): string

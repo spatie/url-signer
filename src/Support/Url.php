@@ -13,6 +13,28 @@ class Url
         return $queryParameters;
     }
 
+    /**
+     * Whether the raw query holds keys that parse_str() renames, merges, or drops,
+     * such as "user.id", duplicate keys, empty keys, or keys beyond max_input_vars.
+     */
+    public static function hasAmbiguousQueryParameters(string $url): bool
+    {
+        $rawKeys = self::queryKeys(Str::after($url, '?'));
+        $parsedKeys = self::queryKeys(http_build_query(self::queryParameters($url)));
+
+        sort($rawKeys);
+        sort($parsedKeys);
+
+        return $rawKeys !== $parsedKeys;
+    }
+
+    protected static function queryKeys(string $query): array
+    {
+        $pairs = array_filter(explode('&', $query), fn (string $pair) => $pair !== '');
+
+        return array_map(fn (string $pair) => urldecode(explode('=', $pair, 2)[0]), $pairs);
+    }
+
     public static function addQueryParameters(string $url, array $newQueryParameters): string
     {
         $urlQueryParameters = self::queryParameters($url);

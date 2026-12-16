@@ -6,7 +6,7 @@ class Url
 {
     public static function queryParameters(string $url): array
     {
-        $baseUrl = Str::after(self::withoutFragment($url), '?');
+        $baseUrl = Str::after($url, '?');
 
         parse_str($baseUrl, $queryParameters);
 
@@ -41,9 +41,9 @@ class Url
 
         $allQueryParameters = array_merge($urlQueryParameters, $newQueryParameters);
 
-        $baseUrl = Str::before(self::withoutFragment($url), '?');
+        $baseUrl = Str::before($url, '?');
 
-        return $baseUrl.'?'.http_build_query($allQueryParameters).self::fragment($url);
+        return $baseUrl.'?'.http_build_query($allQueryParameters);
     }
 
     public static function withoutParameters(string $url, array $unwantedParameterNames = []): string
@@ -56,25 +56,12 @@ class Url
             }
         }
 
-        $baseUrl = Str::before(self::withoutFragment($url), '?');
+        $baseUrl = Str::before($url, '?');
 
         if (count($urlQueryParameters) === 0) {
-            return $baseUrl.self::fragment($url);
+            return $baseUrl;
         }
 
-        return $baseUrl.'?'.http_build_query($urlQueryParameters).self::fragment($url);
-    }
-
-    public static function withoutFragment(string $url): string
-    {
-        return Str::before($url, '#');
-    }
-
-    /**
-     * The fragment including its leading '#', or an empty string.
-     */
-    public static function fragment(string $url): string
-    {
-        return str_contains($url, '#') ? '#'.Str::after($url, '#') : '';
+        return $baseUrl.'?'.http_build_query($urlQueryParameters);
     }
 }

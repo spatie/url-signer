@@ -5,6 +5,7 @@ namespace Spatie\UrlSigner;
 use DateTime;
 use Spatie\UrlSigner\Exceptions\InvalidExpiration;
 use Spatie\UrlSigner\Exceptions\InvalidSignatureKey;
+use Spatie\UrlSigner\Support\Str;
 use Spatie\UrlSigner\Support\Url;
 
 /**
@@ -37,12 +38,13 @@ abstract class BaseUrlSigner implements UrlSigner
 
         $expiration = $this->getExpirationTimestamp($expiration);
 
-        $normalizedUrl = $this->getIntendedUrl(Url::withoutFragment($url));
+        [$url, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+
+        $normalizedUrl = $this->getIntendedUrl($url);
 
         $signature = $this->createSignature($normalizedUrl, $expiration, $signatureKey);
 
-        // The fragment is never sent to the server, so it is not part of the signature.
-        return $this->signUrl($normalizedUrl, $expiration, $signature).Url::fragment($url);
+        return $this->signUrl($normalizedUrl, $expiration, $signature).($fragment !== null ? "#{$fragment}" : '');
     }
 
     protected function signUrl(string $url, string $expiration, $signature): string
@@ -57,6 +59,13 @@ abstract class BaseUrlSigner implements UrlSigner
     {
         $signatureKey ??= $this->defaultSignatureKey;
 
+        if (str_contains($url, '#')) {
+            if ($this->validate(Str::before($url, '#'), $signatureKey)) {
+                return true;
+            }
+        }
+
+        // Keep validating URLs whose fragments were included in signatures by older versions.
         $queryParameters = Url::queryParameters($url);
         if ($this->isMissingAQueryParameter($queryParameters)) {
             return false;
@@ -114,10 +123,10 @@ abstract class BaseUrlSigner implements UrlSigner
 
     protected function getIntendedUrl(string $url): string
     {
-        return Url::withoutFragment(Url::withoutParameters($url, [
+        return Url::withoutParameters($url, [
             $this->expiresParameterName,
             $this->signatureParameterName,
-        ]));
+        ]);
     }
 
     protected function getExpirationTimestamp(DateTime|int $expirationInSeconds): string

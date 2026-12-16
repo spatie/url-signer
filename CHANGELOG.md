@@ -2,6 +2,15 @@
 
 All notable changes to `url-signer` will be documented in this file
 
+## 2.2.2 - 2026-12-16
+
+- Fix signing URLs with fragments so expiration and signature parameters stay in the query string, before `#`.
+- Preserve validation of URLs signed by earlier versions, including URLs whose signatures included a fragment. URLs without fragments keep the same signing output and public method signatures remain unchanged.
+
+Thanks to @mokshupadhyay for the fix in #81.
+
+**Full Changelog**: https://github.com/spatie/url-signer/compare/2.2.1...2.2.2
+
 ## 2.2.1 - 2026-12-15
 
 - Reject URLs with ambiguous query parameters (#82). Query keys that PHP renames (such as `user.id`), duplicate keys, and empty keys could pass signature validation while the application read a different value.

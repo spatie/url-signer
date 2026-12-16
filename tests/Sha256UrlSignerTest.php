@@ -3,6 +3,7 @@
 use Spatie\UrlSigner\Contracts\UrlSigner;
 use Spatie\UrlSigner\Exceptions\InvalidExpiration;
 use Spatie\UrlSigner\Exceptions\InvalidSignatureKey;
+use Spatie\UrlSigner\Md5UrlSigner;
 use Spatie\UrlSigner\Sha256UrlSigner;
 
 beforeEach(function () {
@@ -160,4 +161,38 @@ it('can sign url which has reserved query parameters', function ($url) {
     ['https://myapp.com/?foo=bar&expires=100&signature=abc123'],
     ['https://myapp.com/?foo=bar&expires=100'],
     ['https://myapp.com/?foo=bar&signature=abc123'],
+]);
+
+it('keeps the url fragment out of the query and the signature', function (string $signerClass, string $url, string $fragment) {
+    $signer = new $signerClass('random_monkey', 'until', 'hash');
+    $expiration = new DateTime('2115-08-10T16:15:44Z');
+    $signedUrl = $signer->sign("{$url}#{$fragment}", $expiration, 'custom-key');
+    $withoutFragment = $signer->sign($url, $expiration, 'custom-key');
+
+    expect($signedUrl)->toBe("{$withoutFragment}#{$fragment}");
+    expect($signer->validate($withoutFragment, 'custom-key'))->toBeTrue();
+    expect($signer->validate($signedUrl, 'custom-key'))->toBeTrue();
+    expect($signer->validate("{$withoutFragment}#changed", 'custom-key'))->toBeTrue();
+    expect($signer->validate($signedUrl))->toBeFalse();
+    expect($signer->validate(str_replace('/page', '/other', $signedUrl), 'custom-key'))->toBeFalse();
+    expect($signer->validate("{$withoutFragment}&extra=1#{$fragment}", 'custom-key'))->toBeFalse();
+})->with([Sha256UrlSigner::class, Md5UrlSigner::class])->with([
+    'with query' => ['https://myapp.com/page?foo=bar', 'section'],
+    'without query' => ['https://myapp.com/page', 'section'],
+    'empty fragment' => ['https://myapp.com/page', ''],
+    'query delimiters in fragment' => ['https://myapp.com/page?foo=bar', 'section?x=1&signature[]=invalid#nested'],
+    'encoded hash' => ['https://myapp.com/page?foo=bar%23baz', 'section'],
+]);
+
+it('still validates urls signed by version 2.2.1', function (string $signerClass, string $url) {
+    $signer = new $signerClass('random_monkey');
+
+    expect($signer->validate($url))->toBeTrue();
+    expect($signer->validate($url, 'wrong-key'))->toBeFalse();
+    expect($signer->validate(str_replace('/page', '/other', $url)))->toBeFalse();
+})->with([
+    [Sha256UrlSigner::class, 'https://myapp.com/page#section?expires=4594896944&signature=7ca2332ec8ac928f652adfae098f7f59cabcf07b66fe0fef987870df9e586d8d'],
+    [Md5UrlSigner::class, 'https://myapp.com/page#section?expires=4594896944&signature=360d6786c3a19f85f435a8965985c9f3'],
+    [Sha256UrlSigner::class, 'https://myapp.com/page?foo=bar%23section&expires=4594896944&signature=99df796a79bb1ebedd0f203a67be4c0c19ec31e4829b3993af278d44c1e5b999'],
+    [Md5UrlSigner::class, 'https://myapp.com/page?foo=bar%23section&expires=4594896944&signature=c4cad816e8368dc88528839e458628bb'],
 ]);

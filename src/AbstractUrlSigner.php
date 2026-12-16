@@ -7,6 +7,7 @@ use DateTimeInterface;
 use Spatie\UrlSigner\Contracts\UrlSigner as UrlSignerContract;
 use Spatie\UrlSigner\Exceptions\InvalidExpiration;
 use Spatie\UrlSigner\Exceptions\InvalidSignatureKey;
+use Spatie\UrlSigner\Support\Str;
 use Spatie\UrlSigner\Support\Url;
 
 abstract class AbstractUrlSigner implements UrlSignerContract
@@ -36,11 +37,13 @@ abstract class AbstractUrlSigner implements UrlSignerContract
 
         $expiration = $this->getExpirationTimestamp($expiration);
 
+        [$url, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+
         $normalizedUrl = $this->getIntendedUrl($url);
 
         $signature = $this->createSignature($normalizedUrl, $expiration, $signatureKey);
 
-        return $this->signUrl($normalizedUrl, $expiration, $signature);
+        return $this->signUrl($normalizedUrl, $expiration, $signature).($fragment !== null ? "#{$fragment}" : '');
     }
 
     protected function signUrl(string $url, string $expiration, $signature): string
@@ -55,6 +58,13 @@ abstract class AbstractUrlSigner implements UrlSignerContract
     {
         $signatureKey ??= $this->defaultSignatureKey;
 
+        if (str_contains($url, '#')) {
+            if ($this->validate(Str::before($url, '#'), $signatureKey)) {
+                return true;
+            }
+        }
+
+        // Keep validating URLs whose fragments were included in signatures by older versions.
         $queryParameters = Url::queryParameters($url);
         if ($this->isMissingAQueryParameter($queryParameters)) {
             return false;

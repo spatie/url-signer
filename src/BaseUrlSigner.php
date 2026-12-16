@@ -62,6 +62,10 @@ abstract class BaseUrlSigner implements UrlSigner
             return false;
         }
 
+        if (Url::hasAmbiguousQueryParameters($url)) {
+            return false;
+        }
+
         $expiration = $queryParameters[$this->expiresParameterName];
         $providedSignature = $queryParameters[$this->signatureParameterName];
 

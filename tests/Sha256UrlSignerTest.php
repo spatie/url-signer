@@ -44,6 +44,28 @@ it('returns false for malformed signing parameters', function (string $parameter
     'excessive expiration' => ['expires=999999999999999999999999999999'],
 ]);
 
+it('rejects parameters that PHP would parse into a signed parameter', function (string $parameter) {
+    $signedUrl = $this->urlSigner->sign('https://example.com/download?user_id=1', 3600);
+    [$base, $query] = explode('?', $signedUrl);
+
+    // Prepended, parse_str() lets the signed value win, while PHP's $_GET for the
+    // appended order lets the smuggled value win.
+    expect($this->urlSigner->validate("{$base}?{$parameter}&{$query}"))->toBeFalse();
+})->with([
+    'dot' => ['user.id=999'],
+    'space' => ['user%20id=999'],
+    'plus' => ['user+id=999'],
+    'open bracket' => ['user%5Bid=999'],
+    'duplicate' => ['user_id=999'],
+    'empty key' => ['=999'],
+]);
+
+it('validates a signed url with array and empty query parameters', function () {
+    $signedUrl = $this->urlSigner->sign('https://example.com/download?a[]=x&a[]=y&b[c][d]=1&e=&f', 3600);
+
+    expect($this->urlSigner->validate($signedUrl))->toBeTrue();
+});
+
 it('rejects a signed non-integer expiration', function () {
     $url = 'https://example.com/download';
     $expiration = '1e10';

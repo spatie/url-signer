@@ -61,6 +61,10 @@ abstract class AbstractUrlSigner implements UrlSignerContract
             return false;
         }
 
+        if (Url::hasAmbiguousQueryParameters($url)) {
+            return false;
+        }
+
         $expiration = $queryParameters[$this->expiresParameterName];
         $providedSignature = $queryParameters[$this->signatureParameterName];
 
